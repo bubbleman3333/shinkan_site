@@ -33,6 +33,7 @@
       <a href="{{ url('upcoming/') }}">発売予定</a>
       <a href="{{ url('new/') }}">新刊一覧</a>
       {% if site.ugc_api %}<a href="{{ url('wanted/') }}">読みたい</a>{% endif %}
+      <a href="{{ url('favorites/') }}">お気に入り<span class="fav-count" hidden></span></a>
       <a href="{{ url('g/') }}">ジャンル</a>
       <a href="{{ url('form/') }}">文庫・新書</a>
       <a href="{{ url('p/') }}">出版社</a>
@@ -116,5 +117,6 @@
     <p>© {{ today.year }} {{ site.name }}</p>
   </div>
 </footer>
+<script src="{{ url('static/fav.js') }}" defer></script>
 </body>
 </html>

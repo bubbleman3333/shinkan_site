@@ -251,6 +251,23 @@ def test_ご意見箱のページとリンクが出る(site: Path):
     assert 'content="noindex' in page                                   # 検索には出さない
     assert "feedback/" not in read(site, "sitemap.xml")
     book = read(site, "b/9784873119038/index.html")
-    # フッターとサイドバーから、見ていたページを添えて開く
+    # 上のメニュー・フッター・サイドバーから、見ていたページを添えて開く
     assert book.count('href="https://example.com/shinkan/feedback/?from=/b/9784873119038/"') == 3
     assert "feedback/?from=" not in page                                # 自分へのリンクは出さない
+
+
+def test_お気に入りのボタンと一覧のページが出る(site: Path):
+    import html as htmllib
+    import json
+    import re
+    page = read(site, "favorites/index.html")
+    assert 'id="favorites"' in page and 'content="noindex' in page    # 中身は端末にあるので検索には出さない
+    assert 'data-data="https://example.com/shinkan/search.json"' in page
+    assert "favorites/" not in read(site, "sitemap.xml")
+    book = read(site, "b/9784873119038/index.html")
+    assert 'href="https://example.com/shinkan/favorites/"' in book       # 上のメニュー
+    assert "static/fav.js" in book
+    # ボタンには search.json と同じ形の 1 行を、属性として壊れない形で持たせる
+    m = re.search(r'class="fav-btn" data-fav="([^"]*)"', book)
+    row = json.loads(htmllib.unescape(m.group(1)))
+    assert row["i"] == "9784873119038" and set(row) == {"i", "t", "a", "p", "d", "g", "f", "c", "y"}

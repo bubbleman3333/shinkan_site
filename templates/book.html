@@ -41,6 +41,8 @@
     <p>{% for c in b.contributors %}{% if c.name in author_pages %}<a href="{{ url('a/' ~ b.author_slug(c.name) ~ '/') }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}{% if c.role %}（{{ c.role }}）{% endif %}{% if not loop.last %} ・ {% endif %}{% endfor %}</p>
     {% endif %}
     <p class="lead">{{ b.summary_text(160) }}</p>
+    <p class="fav-line"><button type="button" class="fav-btn" data-fav="{{ fav_row|tojson|forceescape }}" aria-pressed="false" hidden>☆ お気に入りに入れる</button>
+      <a class="small" href="{{ url('favorites/') }}">お気に入りの一覧</a></p>
     <div class="buy">
       {% for l in links %}<a class="button{% if not loop.first %} ghost{% endif %}" href="{{ l.url }}" rel="nofollow noopener sponsored" target="_blank">{{ l.name }}で見る</a>{% endfor %}
     </div>

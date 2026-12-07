@@ -222,7 +222,7 @@ class Builder:
             art = article_for(b.isbn, self.article_dir)
             self.render("book.html", f"{b.path}index.html", b=b, art=art, same=same,
                         desc_html=text_to_html(b.description), toc_html=toc_to_html(b.toc),
-                        links=buy_links(b.isbn, b.full_title, self.aff),
+                        links=buy_links(b.isbn, b.full_title, self.aff), fav_row=book_row(b),
                         noindex=b.isbn not in live_set, lastmod=b.fetched_at)
 
         # ---- 一覧 ----
@@ -286,6 +286,9 @@ class Builder:
             title = text.splitlines()[0].lstrip("# ").strip()
             body = md_to_html("\n".join(text.splitlines()[1:]))
             self.render("page.html", f"{name}/index.html", title=title, description=title, body=body)
+        # お気に入り。中身は端末（localStorage）にあるので、ページは空の器だけ
+        self.render("favorites.html", "favorites/index.html", noindex=True, title="お気に入り",
+                    description="お気に入りに入れた本の一覧です。発売日が近い順に並びます。")
         if self.site.get("feedback_api"):
             # ご意見箱。中身の薄いページなので検索には出さない
             self.render("feedback.html", "feedback/index.html", noindex=True, title="ご意見・ご要望",
@@ -301,11 +304,7 @@ class Builder:
         return len(books)
 
     def search_json(self, books: list[Book]) -> str:
-        rows = []
-        for b in books:
-            rows.append({"i": b.isbn, "t": b.full_title, "a": b.authors[:4], "p": b.publisher,
-                         "d": b.pubdate.strftime("%Y-%m-%d") if b.pubdate else "",
-                         "g": b.genre, "f": b.form, "c": 1 if b.cover else 0, "y": b.price})
+        rows = [book_row(b) for b in books]
         return json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
 
     def write_sitemap(self) -> None:
@@ -329,3 +328,10 @@ class Builder:
                    f"<title>{escape(self.site['name'])}</title><link>{escape(self.url())}</link>"
                    f"<description>{escape(self.site['description'])}</description>\n"
                    + "\n".join(entries) + "\n</channel></rss>\n")
+
+
+def book_row(b: Book) -> dict:
+    """search.json の 1 行。お気に入り（static/fav.js）も同じ形で端末に残す。"""
+    return {"i": b.isbn, "t": b.full_title, "a": b.authors[:4], "p": b.publisher,
+            "d": b.pubdate.strftime("%Y-%m-%d") if b.pubdate else "",
+            "g": b.genre, "f": b.form, "c": 1 if b.cover else 0, "y": b.price}
