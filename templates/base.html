@@ -38,6 +38,7 @@
       <a href="{{ url('p/') }}">出版社</a>
       <a href="{{ url('a/') }}">著者</a>
       <a href="{{ url('monthly/') }}">月別</a>
+      {% if site.feedback_api and not canonical.endswith('/feedback/') %}<a href="{{ url('feedback/') }}?from={{ canonical[url()|length - 1:]|urlencode }}">ご意見</a>{% endif %}
     </nav>
     <form class="search-form" action="{{ url('search/') }}" method="get" role="search">
       <input type="search" name="q" placeholder="書名・著者・出版社で検索" aria-label="検索">

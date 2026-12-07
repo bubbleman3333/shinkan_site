@@ -252,5 +252,5 @@ def test_ご意見箱のページとリンクが出る(site: Path):
     assert "feedback/" not in read(site, "sitemap.xml")
     book = read(site, "b/9784873119038/index.html")
     # フッターとサイドバーから、見ていたページを添えて開く
-    assert book.count('href="https://example.com/shinkan/feedback/?from=/b/9784873119038/"') == 2
+    assert book.count('href="https://example.com/shinkan/feedback/?from=/b/9784873119038/"') == 3
     assert "feedback/?from=" not in page                                # 自分へのリンクは出さない
