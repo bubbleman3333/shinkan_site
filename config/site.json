@@ -5,5 +5,7 @@
   "site_url": "https://shinkan-watch.rakunowa.workers.dev",
   "author": "新刊ウォッチ編集部",
   "_ugc_api": "みんなの投稿 API（minna_api）。空にすると「読みたい」ボタンもレビュー欄もランキングも出なくなる。",
-  "ugc_api": "https://minna-api.rakunowa.workers.dev"
+  "ugc_api": "https://minna-api.rakunowa.workers.dev",
+  "_feedback_api": "ご意見箱（/feedback/）の送り先。minna_api の POST /v1/feedback。空にするとページもリンクも出なくなる。",
+  "feedback_api": "https://minna-api.rakunowa.workers.dev"
 }

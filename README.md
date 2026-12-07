@@ -47,6 +47,7 @@ coverage は gzip のファイルに流し込んで行単位で読み、詳細�
 | `/monthly/<年-月>/` `/monthly/` | 月ごとの新刊まとめ |
 | `/wanted/` | みんなが読みたい本ランキング（`ugc_api` を設定したときだけ） |
 | `/search/` | 書名・著者・出版社・ジャンル・形態・発売で絞り込む（`search.json` を JS で読む） |
+| `/feedback/` | ご意見箱（`config/site.json` の `feedback_api` を設定したときだけ。noindex）。フッターと右の欄から `?from=<見ていたページ>` 付きで開く。送った内容は公開せず、ダッシュボード（site_stats）で読む。`static/feedback.js` は両サイトで同じ中身 |
 | `/feed.xml` `/sitemap.xml` `/robots.txt` `/404.html` `/about/` `/privacy/` | RSS・サイトマップ・固定ページ |
 
 SEO 向けに、全ページに canonical・OGP（書影があれば `og:image` は書影）・構造化データ

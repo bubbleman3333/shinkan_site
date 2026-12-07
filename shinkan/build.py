@@ -286,6 +286,10 @@ class Builder:
             title = text.splitlines()[0].lstrip("# ").strip()
             body = md_to_html("\n".join(text.splitlines()[1:]))
             self.render("page.html", f"{name}/index.html", title=title, description=title, body=body)
+        if self.site.get("feedback_api"):
+            # ご意見箱。中身の薄いページなので検索には出さない
+            self.render("feedback.html", "feedback/index.html", noindex=True, title="ご意見・ご要望",
+                        description=f"{self.site['name']}へのご意見・ご要望をお寄せください。")
         self.write("404.html", self.env.get_template("404.html").render(canonical=self.url("404.html"), noindex=True))
 
         # ---- 機械向け ----

@@ -241,3 +241,16 @@ def test_md_to_html():
 
 def test_text_to_html_はタグをエスケープする():
     assert text_to_html("<script>x</script>") == "<p>&lt;script&gt;x&lt;/script&gt;</p>"
+
+
+def test_ご意見箱のページとリンクが出る(site: Path):
+    page = read(site, "feedback/index.html")
+    assert 'id="feedback"' in page and 'data-site="shinkan"' in page
+    assert 'data-api="https://minna-api.rakunowa.workers.dev"' in page
+    assert 'data-root="https://example.com/shinkan/"' in page
+    assert 'content="noindex' in page                                   # 検索には出さない
+    assert "feedback/" not in read(site, "sitemap.xml")
+    book = read(site, "b/9784873119038/index.html")
+    # フッターとサイドバーから、見ていたページを添えて開く
+    assert book.count('href="https://example.com/shinkan/feedback/?from=/b/9784873119038/"') == 2
+    assert "feedback/?from=" not in page                                # 自分へのリンクは出さない
