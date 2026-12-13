@@ -295,6 +295,13 @@ class Book:
             fetched_at=parse_pubdate(meta.get("fetched_at")),
         )
 
+    @property
+    def pubdate_exact(self) -> bool:
+        """発売日が日にちまでわかっているか。年月だけの本は pubdate が月の 1 日になっているので、
+        「今日発売」やカレンダーにそのまま使うと、ただの仮の日付を本当の発売日として出してしまう。"""
+        digits = re.sub(r"\D", "", self.pubdate_raw)[:8]
+        return self.pubdate is not None and self.pubdate.strftime("%Y%m%d") == digits
+
     # ---- URL ----
     @property
     def path(self) -> str:

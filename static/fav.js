@@ -51,13 +51,11 @@
   });
   showCount(load());
 
-  // ---- お気に入りの一覧 ----
-  var box = document.getElementById('favorites');
-  if (!box) return;
-  var BASE = box.dataset.base || '../b/';
-  var TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
+  // ---- 本のカード（お気に入り・since.js・radar.js・today.js・search.js で共用） ----
+  // 今日は端末の時計の地域によらず日本時間で決める（発売日が日本の日付なので）
+  var TODAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  function daysUntil(d) { return d ? Math.round((new Date(d + 'T00:00:00+09:00') - TODAY) / 86400000) : null; }
+  function daysUntil(d) { return d ? Math.round((Date.parse(d) - Date.parse(TODAY)) / 86400000) : null; }
   function label(r) {
     var n = daysUntil(r.d);
     if (n === null) return ['released', '発売日不明'];
@@ -67,7 +65,8 @@
     if (n >= -7) return ['released', '今週の新刊'];
     return ['released', '発売中'];
   }
-  function card(r) {
+  // r は search.json の 1 行、base は本のページの頭（.../b/）、extra はカードの最後に足す HTML
+  function card(r, base, extra) {
     var st = label(r);
     var thumb = r.c ? '<img src="https://cover.openbd.jp/' + esc(r.i) + '.jpg" alt="" loading="lazy" width="64">'
                     : '<span class="noimg">書影なし</span>';
@@ -76,12 +75,27 @@
                 '<span>' + esc(r.p) + '</span>'];
     if (r.g) bits.push('<span>' + esc(r.g) + '</span>');
     if (r.y) bits.push('<span>' + Number(r.y).toLocaleString() + '円</span>');
-    return '<li class="card"><div class="thumb">' + thumb + '</div><div class="body">' +
-      '<a class="card-title" href="' + BASE + esc(r.i) + '/">' + esc(r.t) + '</a>' +
+    return '<li class="card"' + (r.s ? ' data-s="' + esc(r.s) + '"' : '') + '><div class="thumb">' + thumb + '</div><div class="body">' +
+      '<a class="card-title" href="' + base + esc(r.i) + '/">' + esc(r.t) + '</a>' +
       '<div class="card-meta">' + bits.join('') + '</div>' +
       (r.a && r.a.length ? '<p class="card-catch">' + esc(r.a.join('・')) + '</p>' : '') +
-      '<button type="button" class="fav-remove" data-isbn="' + esc(r.i) + '">お気に入りから外す</button>' +
-      '</div></li>';
+      (extra || '') + '</div></li>';
+  }
+  // 検索・照合のときの表記ゆれ（全角半角・大文字小文字・空白・中黒・読点）をならす
+  function norm(s) { return String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/[ \t\u3000・,、]/g, ''); }
+  // search.json を読む。1 ページの中で何か所から呼んでも 1 回しか取りに行かない
+  var loading = {};
+  function rows(url) {
+    return loading[url] || (loading[url] = fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.json(); }));
+  }
+  window.ShinkanCard = { card: card, daysUntil: daysUntil, esc: esc, norm: norm, rows: rows, today: TODAY };
+
+  // ---- お気に入りの一覧 ----
+  var box = document.getElementById('favorites');
+  if (!box) return;
+  var BASE = box.dataset.base || '../b/';
+  function favCard(r) {
+    return card(r, BASE, '<button type="button" class="fav-remove" data-isbn="' + esc(r.i) + '">お気に入りから外す</button>');
   }
   function render() {
     var list = load();
@@ -94,8 +108,8 @@
       return;
     }
     var html = '';
-    if (soon.length) html += '<h2>これから発売（' + soon.length + ' 冊）</h2><ul class="cards">' + soon.map(card).join('') + '</ul>';
-    if (out.length) html += '<h2>発売済み（' + out.length + ' 冊）</h2><ul class="cards">' + out.map(card).join('') + '</ul>';
+    if (soon.length) html += '<h2>これから発売（' + soon.length + ' 冊）</h2><ul class="cards">' + soon.map(favCard).join('') + '</ul>';
+    if (out.length) html += '<h2>発売済み（' + out.length + ' 冊）</h2><ul class="cards">' + out.map(favCard).join('') + '</ul>';
     box.innerHTML = html;
     showCount(list);
   }
@@ -109,7 +123,7 @@
 
   // 発売日が延びることがあるので、最新のデータがあれば上書きする（無くても保存した内容で出す）
   if (box.dataset.data) {
-    fetch(box.dataset.data).then(function (r) { return r.json(); }).then(function (rows) {
+    rows(box.dataset.data).then(function (rows) {
       var by = {};
       rows.forEach(function (r) { by[r.i] = r; });
       var changed = false;

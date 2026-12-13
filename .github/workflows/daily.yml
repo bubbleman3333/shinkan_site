@@ -45,7 +45,12 @@ jobs:
           fi
       - name: テスト
         run: python -m pytest -q
+      # アフィリエイト ID はリポジトリの Settings → Secrets and variables → Actions → Variables に置く。
+      # 無ければ空のまま渡り、素の書店リンクになる
       - name: サイト生成
+        env:
+          AMAZON_ASSOCIATE_TAG: ${{ vars.AMAZON_ASSOCIATE_TAG }}
+          RAKUTEN_AFFILIATE_ID: ${{ vars.RAKUTEN_AFFILIATE_ID }}
         run: python -m shinkan build --site-url "https://shinkan-watch.rakunowa.workers.dev"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

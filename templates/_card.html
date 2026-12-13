@@ -1,6 +1,6 @@
 {% macro card(b, rank=None, note=None) -%}
 {% set st, label = b.status(today) %}
-<li class="card">
+<li class="card"{% if b.first_seen %} data-s="{{ b.first_seen.isoformat() }}"{% endif %}>
   <div class="thumb">
     {% if b.cover %}<img src="{{ b.cover }}" alt="{{ b.full_title }}の書影" loading="lazy" width="64">
     {% else %}<span class="noimg">書影なし</span>{% endif %}

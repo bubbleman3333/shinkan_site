@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | {{ site.name }}{% endblock %}
+{% block description %}{{ description }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url() }}">ホーム</a> › {{ title }}</nav>
+<h1>{{ title }}</h1>
+{# 中身は static/since.js が描く。前回来た日時は端末の localStorage にしか無い #}
+<div id="since-all" data-data="{{ url('search.json') }}" data-base="{{ url('b/') }}">
+  <p class="fav-empty">前回このサイトを見たあとに新しく載った本が、ここに並びます。次に来たときから使えます（JavaScript が必要です）。</p>
+</div>
+<p class="small">「前回」は、今日より前の日にこのサイトを最後に見た時刻です。<strong>このブラウザの中にだけ</strong>覚えていて、サーバーには送りません。
+  本は毎朝 7 時ごろに増えます。</p>
+{% endblock %}

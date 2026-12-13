@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 ARTICLE_DIR = ROOT / "data" / "articles"
 
 _INLINE = [
+    # サイトの中へのリンク（/feedback/ など）。頭にサイトの URL を付けるのは build.py
+    (re.compile(r"\[([^\]]+)\]\((/(?!/)[^\s)]*)\)"), r'<a href="\2">\1</a>'),
     (re.compile(r"\[([^\]]+)\]\((https?://[^\s)]+)\)"), r'<a href="\2" rel="noopener" target="_blank">\1</a>'),
     (re.compile(r"\*\*([^*]+)\*\*"), r"<strong>\1</strong>"),
     (re.compile(r"(?<!\*)\*([^*]+)\*(?!\*)"), r"<em>\1</em>"),

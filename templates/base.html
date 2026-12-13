@@ -34,6 +34,7 @@
       <a href="{{ url('new/') }}">新刊一覧</a>
       {% if site.ugc_api %}<a href="{{ url('wanted/') }}">読みたい</a>{% endif %}
       <a href="{{ url('favorites/') }}">お気に入り<span class="fav-count" hidden></span></a>
+      <a href="{{ url('radar/') }}">マイレーダー</a>
       <a href="{{ url('g/') }}">ジャンル</a>
       <a href="{{ url('form/') }}">文庫・新書</a>
       <a href="{{ url('p/') }}">出版社</a>
@@ -42,7 +43,7 @@
       {% if site.feedback_api and not canonical.endswith('/feedback/') %}<a href="{{ url('feedback/') }}?from={{ canonical[url()|length - 1:]|urlencode }}">ご意見</a>{% endif %}
     </nav>
     <form class="search-form" action="{{ url('search/') }}" method="get" role="search">
-      <input type="search" name="q" placeholder="書名・著者・出版社で検索" aria-label="検索">
+      <input type="search" name="q" placeholder="書名・著者・目次などで検索" aria-label="検索">
       <button type="submit">検索</button>
     </form>
   </div>
@@ -114,9 +115,14 @@
   <div class="wrap">
     <p>書誌データは <a href="https://openbd.jp/" rel="noopener" target="_blank">openBD</a>（版元ドットコム／カーリル）の公開 API から毎朝自動で取り込んでいます（最終更新 {{ stats.updated|date }}）。内容紹介・書影は各出版社が登録したものです。発売日・価格は変更されることがあるため、購入前に書店のページでご確認ください。</p>
     <p><a href="{{ url('about/') }}">このサイトについて</a> ・ <a href="{{ url('privacy/') }}">プライバシーポリシー</a> ・ {% if site.feedback_api and not canonical.endswith('/feedback/') %}<a href="{{ url('feedback/') }}?from={{ canonical[url()|length - 1:]|urlencode }}">ご意見・ご要望</a> ・ {% endif %}<a href="{{ url('feed.xml') }}">RSS</a> ・ <a href="{{ url('search/') }}">新刊を探す</a> ・ 掲載 {{ stats.total }} 冊（発売予定 {{ stats.upcoming }} 冊）</p>
+    {% if amazon_on %}<p>Amazon のアソシエイトとして、{{ site.name }}は適格販売により収入を得ています。</p>{% endif %}
     <p>© {{ today.year }} {{ site.name }}</p>
   </div>
 </footer>
 <script src="{{ url('static/fav.js') }}" defer></script>
+<script src="{{ url('static/since.js') }}" defer></script>
+<script src="{{ url('static/radar.js') }}" defer></script>
+{# fav.js の window.ShinkanCard を使うスクリプトはここへ（defer は書いた順に動く） #}
+{% block scripts %}{% endblock %}
 </body>
 </html>

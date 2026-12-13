@@ -11,7 +11,8 @@ from xml.sax.saxutils import escape
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from .articles import ARTICLE_DIR, article_for, md_to_html, text_to_html, toc_to_html
-from .links import buy_links
+from . import calendar as cal
+from .links import apply_env, buy_links, rakuten_wrapper
 from .model import (AUDIENCES, FORM_SLUGS, FORMS, GENRE_GROUPS, GENRES, JST, Book,
                     genre_name, genre_slug, today_jst)
 from .openbd import FUTURE_DAYS, PAST_DAYS
@@ -37,10 +38,10 @@ def load_books(data_dir: Path) -> list[Book]:
 def load_config(root: Path = ROOT) -> tuple[dict, dict]:
     site = json.loads((root / "config" / "site.json").read_text(encoding="utf-8"))
     aff = json.loads((root / "config" / "affiliate.json").read_text(encoding="utf-8"))
-    return site, aff
+    return site, apply_env(aff)
 
 
-def fetch_want_ranking(api: str, limit: int = 20, timeout: float = 15, log=print) -> list[tuple[str, int]]:
+def fetch_want_ranking(api: str, limit: int = 100, timeout: float = 15, log=print) -> list[tuple[str, int]]:
     """みんなの投稿 API（minna_api）から「読みたい」票の多い ISBN を取る。
 
     ビルドの途中でネットに出る唯一の場所。**失敗しても生成は止めない**
@@ -103,6 +104,8 @@ class Builder:
         self.env.filters["date"] = fmt_date
         self.env.filters["md"] = fmt_md
         self.env.globals.update(url=self.url, site=self.site, ads=self.aff, today=self.today,
+                                amazon_on=bool(self.aff.get("amazon_tag")),
+                                affiliate_on=bool(self.aff.get("amazon_tag") or rakuten_wrapper(self.aff)),
                                 genre_name=genre_name, genre_slug=genre_slug,
                                 AUDIENCES=AUDIENCES, FORMS=FORMS)
         self.sitemap: list[tuple[str, date | None]] = []
@@ -114,7 +117,7 @@ class Builder:
     def write(self, path: str, text: str) -> None:
         target = self.out / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
+        target.write_text(text, encoding="utf-8", newline="")   # .ics の改行（CRLF）を変えない
 
     def render(self, template: str, path: str, *, noindex: bool = False, lastmod: date | None = None, **ctx) -> None:
         canonical = self.url(path.replace("index.html", ""))
@@ -202,6 +205,12 @@ class Builder:
         by_isbn = {b.isbn: b for b in live}
         wanted = [(by_isbn[k], n) for k, n in self.wanted_raw if k in by_isbn]
 
+        # まだ発売されていない本だけの「注目ランキング」。同じ票数なら発売が近い順
+        wanted_soon = sorted([(b, n) for b, n in wanted if b.pubdate > today], key=lambda t: (-t[1], t[0].pubdate))
+        # 今日発売の本。発売日が年月までの本（仮に 1 日としてある）は入れない
+        today_books = [b for b in live if b.pubdate == today and b.pubdate_exact]
+        today_books.sort(key=lambda b: (not b.cover, not b.description, b.isbn))
+
         self.env.globals.update(
             genre_index=genre_index, form_index=form_index, group_index=group_index,
             pub_index=pub_index[:40], month_index=[(m, len(by_month[m])) for m in months],
@@ -220,19 +229,25 @@ class Builder:
                 same += [r for r in newest(by_publisher.get(b.publisher, []))
                          if r.isbn not in taken][:8 - len(same)]
             art = article_for(b.isbn, self.article_dir)
+            page_url = self.url(b.path)
+            calendar = None
+            if cal.can_add(b, today):
+                self.write(f"{b.path}{b.isbn}.ics", cal.ics(b, page_url, today))
+                calendar = {"google": cal.google_url(b, page_url), "ics": self.url(f"{b.path}{b.isbn}.ics")}
             self.render("book.html", f"{b.path}index.html", b=b, art=art, same=same,
                         desc_html=text_to_html(b.description), toc_html=toc_to_html(b.toc),
-                        links=buy_links(b.isbn, b.full_title, self.aff), fav_row=book_row(b),
+                        links=buy_links(b.isbn, b.full_title, self.aff), fav_row=book_row(b), calendar=calendar,
                         noindex=b.isbn not in live_set, lastmod=b.fetched_at)
 
         # ---- 一覧 ----
         self.render("index.html", "index.html", this_week=this_week[:12], next_week=next_week[:12],
                     upcoming=upcoming[:12], released=released[:12], wanted=wanted[:10],
+                    wanted_soon=wanted_soon[:10], today_books=today_books,
                     covers=[b for b in by_pub_desc if b.cover][:18])
         if self.site.get("ugc_api"):
             self.render("wanted.html", "wanted/index.html", title="みんなが読みたい本ランキング",
                         description="本のページの「読みたい」ボタンで集まった票を集計したランキングです。1 人 1 日 1 票、毎朝の生成時に取り込んでいます。",
-                        items=wanted)
+                        items=wanted, soon=wanted_soon)
         self.paginate("new/", by_pub_desc, title="新刊一覧（発売日順）",
                       description=f"直近{PAST_DAYS}日に発売された本とこれから{FUTURE_DAYS}日以内に発売される本を、発売日の新しい順に並べています。")
         self.paginate("this-week/", this_week, title="今週の新刊",
@@ -278,17 +293,23 @@ class Builder:
                     rows=[(f"{m[:4]}年{int(m[5:])}月", f"monthly/{m}/", len(by_month[m])) for m in months],
                     head="発売月")
         self.render("search.html", "search/index.html", title="新刊を探す",
-                    description="書名・著者・出版社・ジャンル・発売日から、いま出たばかりの本とこれから出る本を絞り込めます。")
+                    description="書名・著者・出版社・内容紹介・目次・ジャンル・発売日から、いま出たばかりの本とこれから出る本を絞り込めます。")
 
         # ---- 固定ページ ----
         for name in ("about", "privacy"):
             text = (self.root / "content" / f"{name}.md").read_text(encoding="utf-8")
             title = text.splitlines()[0].lstrip("# ").strip()
-            body = md_to_html("\n".join(text.splitlines()[1:]))
+            body = md_to_html("\n".join(text.splitlines()[1:])).replace('href="/', f'href="{self.url()}')
             self.render("page.html", f"{name}/index.html", title=title, description=title, body=body)
         # お気に入り。中身は端末（localStorage）にあるので、ページは空の器だけ
         self.render("favorites.html", "favorites/index.html", noindex=True, title="お気に入り",
                     description="お気に入りに入れた本の一覧です。発売日が近い順に並びます。")
+        # マイ新刊レーダー。登録した名前は端末にしか無いので、これも器だけ（static/radar.js が描く）
+        self.render("radar.html", "radar/index.html", noindex=True, title="マイ新刊レーダー",
+                    description="好きな著者・出版社・気になるキーワードを登録しておくと、一致する新刊と発売予定の本が並びます。")
+        # 前回から増えた本。前回いつ来たかは端末にしか無いので、これも器だけ（static/since.js が描く）
+        self.render("since.html", "since/index.html", noindex=True, title="前回から増えた本",
+                    description="前回このサイトを見たあとに新しく載った本の一覧です。")
         if self.site.get("feedback_api"):
             # ご意見箱。中身の薄いページなので検索には出さない
             self.render("feedback.html", "feedback/index.html", noindex=True, title="ご意見・ご要望",
@@ -297,6 +318,7 @@ class Builder:
 
         # ---- 機械向け ----
         self.write("search.json", self.search_json(live))
+        self.write("search-text.json", self.search_text_json(live))
         self.write_sitemap()
         self.write_feed(by_pub_desc[:40])
         self.write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {self.url('sitemap.xml')}\n")
@@ -305,6 +327,13 @@ class Builder:
 
     def search_json(self, books: list[Book]) -> str:
         rows = [book_row(b) for b in books]
+        return json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
+
+    def search_text_json(self, books: list[Book]) -> str:
+        """{ISBN: [内容紹介, 目次]}。大きい（圧縮して 1 MB ほど）ので search.json と分け、
+        検索ページでキーワードを入れたときだけ読む。"""
+        rows = {b.isbn: [" ".join(b.description.split()), " ".join(b.toc.split())]
+                for b in books if b.description or b.toc}
         return json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
 
     def write_sitemap(self) -> None:
@@ -331,7 +360,18 @@ class Builder:
 
 
 def book_row(b: Book) -> dict:
-    """search.json の 1 行。お気に入り（static/fav.js）も同じ形で端末に残す。"""
-    return {"i": b.isbn, "t": b.full_title, "a": b.authors[:4], "p": b.publisher,
+    """search.json の 1 行。お気に入り（static/fav.js）も同じ形で端末に残す。
+    s はサイトに初めて載った日（「前回から増えた本」static/since.js が使う）。
+    次の 3 つは、ある本にだけ付ける（ファイルを太らせないため）:
+    x = 5 人目からの著者 / e = シリーズ名 / m = 1 なら発売日が年月まで（d は仮の 1 日）"""
+    row = {"i": b.isbn, "t": b.full_title, "a": b.authors[:4], "p": b.publisher,
             "d": b.pubdate.strftime("%Y-%m-%d") if b.pubdate else "",
-            "g": b.genre, "f": b.form, "c": 1 if b.cover else 0, "y": b.price}
+            "g": b.genre, "f": b.form, "c": 1 if b.cover else 0, "y": b.price,
+            "s": b.first_seen.strftime("%Y-%m-%d") if b.first_seen else ""}
+    if len(b.authors) > 4:
+        row["x"] = b.authors[4:]
+    if b.series and b.series not in b.full_title:
+        row["e"] = b.series
+    if b.pubdate and not b.pubdate_exact:
+        row["m"] = 1
+    return row

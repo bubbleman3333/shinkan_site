@@ -1,5 +1,6 @@
 """ビルドが一式のファイルを出すこと。実データではなく、ここで作る数冊分で確かめる。"""
 import json
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pytest
 
 from shinkan.articles import md_to_html, text_to_html
 from shinkan.build import ROOT, Builder, fetch_want_ranking, load_config
+from shinkan.links import apply_env, buy_links
 
 TODAY = date(2026, 9, 21)
 
@@ -225,7 +227,7 @@ def test_fetch_want_ranking(monkeypatch):
     monkeypatch.setattr("requests.get", fake_get)
     rows = fetch_want_ranking("https://minna-api.example/")
     assert calls["url"] == "https://minna-api.example/v1/top"
-    assert calls["params"] == {"site": "shinkan", "kind": "want", "limit": 20}
+    assert calls["params"] == {"site": "shinkan", "kind": "want", "limit": 100}
     # key が空のものと 0 票は落とす
     assert rows == [("9784101010014", 12), ("9784873119038", 3)]
 
@@ -270,4 +272,118 @@ def test_お気に入りのボタンと一覧のページが出る(site: Path):
     # ボタンには search.json と同じ形の 1 行を、属性として壊れない形で持たせる
     m = re.search(r'class="fav-btn" data-fav="([^"]*)"', book)
     row = json.loads(htmllib.unescape(m.group(1)))
-    assert row["i"] == "9784873119038" and set(row) == {"i", "t", "a", "p", "d", "g", "f", "c", "y"}
+    assert row["i"] == "9784873119038" and set(row) == {"i", "t", "a", "p", "d", "g", "f", "c", "y", "s"}
+
+
+def test_前回から増えた本の器と印の材料が出る(site: Path):
+    rows = json.loads(read(site, "search.json"))
+    # s はサイトに初めて載った日。取り込みの記録（_meta.first_seen）が無い本は空
+    assert all("s" in r for r in rows)
+    assert all(r["s"] == "" or len(r["s"]) == 10 for r in rows)
+    page = read(site, "since/index.html")
+    assert 'id="since-all"' in page and 'content="noindex' in page
+    assert "since/" not in read(site, "sitemap.xml")
+    top = read(site, "index.html")
+    assert 'id="since-box"' in top and 'data-page="https://example.com/shinkan/since/"' in top
+    assert "static/since.js" in top
+    # 一覧のカードは、載った日がわかる本だけ data-s を持つ
+    with_s = [r for r in rows if r["s"]]
+    assert with_s
+    for r in with_s:
+        assert f'data-s="{r["s"]}"' in read(site, "new/index.html")
+
+
+# ---- 購入リンクのアフィリエイト ----
+
+def test_アフィリエイトIDは環境変数から付き_未設定なら素のURLのまま():
+    isbn = "9784873119038"
+    plain = {l["name"]: l["url"] for l in buy_links(isbn, "x", apply_env({}, {}))}
+    assert plain["Amazon"] == "https://www.amazon.co.jp/dp/4873119030"
+    assert plain["楽天ブックス"] == f"https://books.rakuten.co.jp/search?sitem={isbn}"
+    # GitHub Actions は未設定の変数を空文字で渡す
+    empty = apply_env({}, {"AMAZON_ASSOCIATE_TAG": "", "RAKUTEN_AFFILIATE_ID": " "})
+    assert {l["name"]: l["url"] for l in buy_links(isbn, "x", empty)} == plain
+    env = apply_env({"amazon_tag": "old-22"}, {"AMAZON_ASSOCIATE_TAG": "new-22", "RAKUTEN_AFFILIATE_ID": "1a.2b.3c.4d"})
+    on = {l["name"]: l["url"] for l in buy_links(isbn, "x", env)}
+    assert on["Amazon"] == plain["Amazon"] + "?tag=new-22"
+    assert on["楽天ブックス"] == ("https://hb.afl.rakuten.co.jp/hgc/1a.2b.3c.4d/?pc="
+                              "https%3A%2F%2Fbooks.rakuten.co.jp%2Fsearch%3Fsitem%3D9784873119038")
+    assert on["honto"] == plain["honto"]
+
+
+def test_広告の表示はIDを設定したときだけ出る(tmp_path: Path, monkeypatch):
+    for key in ("AMAZON_ASSOCIATE_TAG", "RAKUTEN_AFFILIATE_ID"):
+        monkeypatch.delenv(key, raising=False)
+    assert "【広告】" not in read(build_site(tmp_path), "b/9784873119038/index.html")
+    monkeypatch.setenv("AMAZON_ASSOCIATE_TAG", "test-22")
+    html = read(build_site(tmp_path), "b/9784873119038/index.html")
+    assert "【広告】" in html and "適格販売により収入" in html and "?tag=test-22" in html
+
+
+# ---- 固定ページ・レーダー・今日発売・カレンダー・検索 ----
+
+def test_プライバシーポリシーのサイト内リンクがHTMLになる(site: Path):
+    html = read(site, "privacy/index.html")
+    assert '<a href="https://example.com/shinkan/feedback/">ご意見・ご要望</a>' in html
+    assert "](/" not in html and "GitHub Pages" not in html and "Cloudflare Workers" in html
+
+
+def test_レーダーの器(site: Path):
+    page = read(site, "radar/index.html")
+    assert 'id="radar-page"' in page and 'content="noindex' in page
+    assert "radar/" not in read(site, "sitemap.xml")
+    top = read(site, "index.html")
+    assert 'id="radar-box"' in top and "static/radar.js" in top
+
+
+def today_section(html: str) -> str:
+    return html[html.index('id="today-box"'):html.index("<template>")]
+
+
+def test_今日発売の本(tmp_path: Path, monkeypatch):
+    assert "本日発売の掲載本はありません" in today_section(read(build_site(tmp_path), "index.html"))
+    monkeypatch.setattr(sys.modules[__name__], "TODAY", date(2026, 9, 18))
+    sec = today_section(read(build_site(tmp_path), "index.html"))
+    assert "Real World HTTP" in sec and "ありません" not in sec
+    # 9 月 1 日: 「202609」としか登録されていない本は、1 日発売とは言えないので出さない
+    monkeypatch.setattr(sys.modules[__name__], "TODAY", date(2026, 9, 1))
+    sec = today_section(read(build_site(tmp_path), "index.html"))
+    assert "坊っちゃん" not in sec and "本日発売の掲載本はありません" in sec
+
+
+def test_カレンダーはこれから発売で日にちが決まっている本だけ(site: Path):
+    html = read(site, "b/9784101010014/index.html")
+    assert "発売日にカレンダーへ追加" in html
+    assert "dates=20261101%2F20261102" in html and "calendar.google.com" in html
+    raw = (site / "b/9784101010014/9784101010014.ics").read_bytes()
+    assert b"\r\r\n" not in raw and raw.count(b"\n") == raw.count(b"\r\n")
+    assert all(len(line) <= 75 for line in raw.split(b"\r\n"))
+    text = raw.decode("utf-8").replace("\r\n ", "")
+    assert "DTSTART;VALUE=DATE:20261101" in text and "DTEND;VALUE=DATE:20261102" in text
+    assert "SUMMARY:【発売日】こころ" in text and "https://example.com/shinkan/b/9784101010014/" in text
+    for isbn in ("9784873119038", "9784003101018"):   # 発売済み・年月まで
+        assert "発売日にカレンダーへ追加" not in read(site, f"b/{isbn}/index.html")
+        assert not (site / f"b/{isbn}/{isbn}.ics").exists()
+
+
+def test_発売前の注目ランキング(tmp_path: Path):
+    out = build_site(tmp_path, wanted=[("9784873119038", 9), ("9784101010014", 2)])
+    page = read(out, "wanted/index.html")
+    soon = page[page.index("発売前の注目ランキング</h2>"):page.index("すべての本のランキング")]
+    assert "こころ" in soon and "Real World HTTP" not in soon
+    assert "発売前の注目ランキング" in read(out, "index.html")
+    # 票が発売済みの本にしか無いとき
+    out = build_site(tmp_path, wanted=[("9784873119038", 9)])
+    assert "発売前の本には、まだ票が入っていません" in read(out, "wanted/index.html")
+    assert "発売前の注目ランキング" not in read(out, "index.html")
+
+
+def test_内容紹介と目次は別のファイルに出る(site: Path):
+    texts = json.loads(read(site, "search-text.json"))
+    assert set(texts) == {"9784873119038"}   # どちらも無い本と、窓の外の本は入らない
+    desc, toc = texts["9784873119038"]
+    assert "HTTP/3" in desc and "シンタックス" in toc
+    assert "シンタックス" not in read(site, "search.json")
+    rows = {r["i"]: r for r in json.loads(read(site, "search.json"))}
+    assert rows["9784101010014"]["e"] == "新潮文庫"
+    assert rows["9784003101018"]["m"] == 1 and "m" not in rows["9784101010014"]

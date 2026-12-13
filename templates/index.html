@@ -22,8 +22,24 @@
     {% for b in covers %}<a href="{{ url(b.path) }}" title="{{ b.full_title }}"><img src="{{ b.cover }}" alt="{{ b.full_title }}の書影" loading="lazy" width="88"></a>{% endfor %}
   </div>
   {% endif %}
-  <p class="hero-actions"><a class="button" href="{{ url('search/') }}">ジャンル・発売日から探す</a> <a class="button ghost" href="{{ url('feed.xml') }}">RSS で新刊を受け取る</a></p>
+  <p class="hero-actions"><a class="button" href="{{ url('search/') }}">ジャンル・発売日から探す</a> <a class="button ghost" href="{{ url('radar/') }}">マイ新刊レーダーを設定</a> <a class="button ghost" href="{{ url('feed.xml') }}">RSS で新刊を受け取る</a></p>
 </section>
+{# 登録した著者・出版社・キーワードに一致する本。登録は端末にしか無いので static/radar.js が描く（未登録の人には出ない） #}
+<section id="radar-box" class="radar" hidden data-data="{{ url('search.json') }}" data-base="{{ url('b/') }}" data-page="{{ url('radar/') }}"></section>
+{# 日付が変わってから朝の生成までの間は、static/today.js が今日の分に描き直す #}
+{% macro no_today() %}<p class="fav-empty">本日発売の掲載本はありません（<a href="{{ url('upcoming/') }}">直近の発売予定はこちら</a>）。</p>{% endmacro %}
+<section id="today-box" data-date="{{ today.isoformat() }}" data-max="8" data-data="{{ url('search.json') }}" data-base="{{ url('b/') }}" data-all="{{ url('search/') }}?s=today">
+  <h2>今日発売の本（<span class="today-date">{{ today.month }}月{{ today.day }}日</span>）</h2>
+  <div class="today-body">
+  {% if today_books %}
+    <ul class="cards">{% for b in today_books[:8] %}{{ card(b) }}{% endfor %}</ul>
+    {% if today_books|length > 8 %}<a class="more" href="{{ url('search/') }}?s=today">今日発売の本をすべて見る（{{ today_books|length }} 冊）</a>{% endif %}
+  {% else %}{{ no_today() }}{% endif %}
+  </div>
+  <template>{{ no_today() }}</template>
+</section>
+{# 前回から増えた本。前回いつ来たかは端末にしか無いので static/since.js が描く（初めての人には出ない） #}
+<section id="since-box" class="since" hidden data-data="{{ url('search.json') }}" data-base="{{ url('b/') }}" data-page="{{ url('since/') }}"></section>
 {% if ads.list_bottom %}<div class="ad">{{ ads.list_bottom|safe }}</div>{% endif %}
 <section>
   <h2>今週の新刊</h2>
@@ -45,6 +61,14 @@
   <ul class="cards">{% for b in released %}{{ card(b) }}{% endfor %}</ul>
   <a class="more" href="{{ url('new/') }}">新刊一覧へ（{{ stats.released }} 冊）</a>
 </section>
+{% if site.ugc_api and wanted_soon %}
+<section>
+  <h2>発売前の注目ランキング</h2>
+  <p class="lead">まだ発売されていない本だけの「読みたい」ランキングです。</p>
+  <ul class="cards">{% for b, n in wanted_soon %}{{ card(b, rank=loop.index, note=n ~ ' 人が読みたい') }}{% endfor %}</ul>
+  <a class="more" href="{{ url('wanted/') }}">発売前の注目ランキングをすべて見る</a>
+</section>
+{% endif %}
 {% if site.ugc_api and wanted %}
 <section>
   <h2>みんなが読みたい本ランキング</h2>
@@ -79,7 +103,9 @@
     <li>気になるジャンルの一覧（<a href="{{ url('g/') }}">ジャンル別</a>）や<a href="{{ url('form/') }}">文庫・新書・コミック</a>から絞り込めます。</li>
     <li>本のページには内容紹介・目次・書影と、Amazon・楽天ブックス・honto・紀伊國屋書店へのリンクがあります。</li>
     <li><a href="{{ url('feed.xml') }}">RSS</a> を登録しておくと、新しく追加された本を毎日受け取れます。</li>
+    <li><a href="{{ url('radar/') }}">マイ新刊レーダー</a>に好きな著者・出版社・キーワードを登録すると、一致する本がこのページの上に出ます（登録不要・端末の中だけに保存）。</li>
     {% if site.ugc_api %}<li>気になる本は「読みたい」を押すと<a href="{{ url('wanted/') }}">ランキング</a>に反映されます。読んだ本には一言レビューを書けます（匿名・登録不要）。</li>{% endif %}
   </ol>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{{ url('static/today.js') }}" defer></script>{% endblock %}

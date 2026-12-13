@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | {{ site.name }}{% endblock %}
+{% block description %}{{ description }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url() }}">ホーム</a> › {{ title }}</nav>
+<h1>{{ title }}</h1>
+<p class="lead">好きな著者・出版社・気になるキーワードを登録すると、直近 90 日の新刊とこれから 60 日の発売予定から、一致する本だけを並べます。トップページにも出ます。</p>
+<noscript><p class="fav-empty">レーダーを使うには JavaScript を有効にしてください。</p></noscript>
+{# 中身は static/radar.js が端末の localStorage から描く #}
+<div id="radar-page" hidden data-data="{{ url('search.json') }}" data-base="{{ url('b/') }}">
+  <form id="radar-form" class="radar-form" autocomplete="off">
+    <select name="k" aria-label="登録の種類"><option value="a">著者</option><option value="p">出版社</option><option value="w">キーワード</option></select>
+    <input name="v" maxlength="60" placeholder="例: 村上春樹" aria-label="登録する名前・キーワード">
+    <button type="submit" class="button">追加</button>
+    <span id="radar-msg" class="small" role="status"></span>
+  </form>
+  <ul id="radar-list" class="radar-list" aria-label="登録したもの"></ul>
+  <div id="radar-results"></div>
+</div>
+<p class="small">キーワードは書名・シリーズ・著者・出版社・ジャンルから探します（空白で区切ると、すべて含む本）。内容紹介や目次まで探すときは<a href="{{ url('search/') }}">新刊を探す</a>をお使いください。<br>
+  登録した内容は<strong>このブラウザの中にだけ</strong>保存し、サーバーには送りません。別の端末とは共有されず、閲覧履歴を消すと消えることがあります。</p>
+{% endblock %}

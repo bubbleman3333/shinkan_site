@@ -16,6 +16,14 @@
 <h1>{{ title }}</h1>
 <p class="lead">{{ description }}</p>
 {% if items %}
+<h2>発売前の注目ランキング</h2>
+<p class="lead">まだ発売されていない本だけを、票の多い順に並べています。同じ票数なら発売日が近い順です。</p>
+{% if soon %}
+<ul class="cards">{% for b, n in soon %}{{ card(b, rank=loop.index, note=n ~ ' 人が読みたい') }}{% endfor %}</ul>
+{% else %}
+<p class="fav-empty">発売前の本には、まだ票が入っていません。<a href="{{ url('upcoming/') }}">発売予定の本</a>のページで「読みたい」を押すと、翌朝ここに反映されます。</p>
+{% endif %}
+<h2>すべての本のランキング（発売済みを含む）</h2>
 <ul class="cards">{% for b, n in items %}{{ card(b, rank=loop.index, note=n ~ ' 人が読みたい') }}{% endfor %}</ul>
 {% else %}
 <p>まだ票が入っていません。気になる本のページで「読みたい」を押すと、翌朝ここに反映されます。</p>
