@@ -1,21 +1,26 @@
 {
  "_meta": {
-  "fetched_at": "20261217",
+  "fetched_at": "20261218",
   "first_seen": "20261128"
  },
- "author_line": "",
- "authors": [],
+ "author_line": "トヨヲカ３７／著",
+ "authors": [
+  {
+   "name": "トヨヲカ37",
+   "role": "著"
+  }
+ ],
  "ccode": "0979",
- "cover": "",
+ "cover": "https://cover.openbd.jp/9784911760109.jpg",
  "description": "",
  "isbn": "9784911760109",
- "pages": 0,
+ "pages": 224,
  "price": 1500,
  "pubdate": "20270125",
  "publisher": "ソラジマ",
- "series": "",
+ "series": "よすみコミックス",
  "subtitle": "",
  "title": "この飴、ちょっと泣いてる トヨヲカ３７漫画作品集",
  "toc": "",
- "volume": ""
+ "volume": "5"
 }
