@@ -12,6 +12,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from .articles import ARTICLE_DIR, article_for, md_to_html, text_to_html, toc_to_html
 from . import calendar as cal
+from . import front
 from .links import apply_env, buy_links, rakuten_wrapper
 from .model import (AUDIENCES, FORM_SLUGS, FORMS, GENRE_GROUPS, GENRES, JST, Book,
                     genre_name, genre_slug, today_jst)
@@ -39,6 +40,12 @@ def load_config(root: Path = ROOT) -> tuple[dict, dict]:
     site = json.loads((root / "config" / "site.json").read_text(encoding="utf-8"))
     aff = json.loads((root / "config" / "affiliate.json").read_text(encoding="utf-8"))
     return site, apply_env(aff)
+
+
+def load_newyear(root: Path = ROOT) -> dict:
+    """年末年始の特集の設定。ファイルを消せば特集ごと消える。書き間違えたときは、黙って消さずに生成を止める。"""
+    path = root / "config" / "newyear.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def fetch_want_ranking(api: str, limit: int = 100, timeout: float = 15, log=print) -> list[tuple[str, int]]:
@@ -88,7 +95,8 @@ def yen(n: int | None) -> str:
 class Builder:
     def __init__(self, out_dir: Path, site_url: str, today: date | None = None, data_dir: Path | None = None,
                  article_dir: Path = ARTICLE_DIR, root: Path = ROOT,
-                 wanted: list[tuple[str, int]] | None = None):
+                 wanted: list[tuple[str, int]] | None = None,
+                 quiz_path: Path | None = None, newyear_conf: dict | None = None):
         self.out = out_dir
         self.site_url = site_url.rstrip("/")
         self.today = today or today_jst()
@@ -96,6 +104,8 @@ class Builder:
         self.article_dir = article_dir
         self.root = root
         self.site, self.aff = load_config(root)
+        self.quiz_path = quiz_path or root / "data" / "quiz.json"
+        self.newyear_conf = newyear_conf if newyear_conf is not None else load_newyear(root)
         # 「読みたい」ランキングの元データ。渡されなければ API から取る（テストは渡して通信しない）
         self.wanted_raw = wanted if wanted is not None else fetch_want_ranking(self.site.get("ugc_api", ""))
         self.env = Environment(loader=FileSystemLoader(root / "templates"),
@@ -103,6 +113,7 @@ class Builder:
         self.env.filters["yen"] = yen
         self.env.filters["date"] = fmt_date
         self.env.filters["md"] = fmt_md
+        self.env.filters["share"] = lambda b: front.share_book(b, self.url(b.path), self.today)
         self.env.globals.update(url=self.url, site=self.site, ads=self.aff, today=self.today,
                                 amazon_on=bool(self.aff.get("amazon_tag")),
                                 affiliate_on=bool(self.aff.get("amazon_tag") or rakuten_wrapper(self.aff)),
@@ -137,6 +148,12 @@ class Builder:
                         description=description, items=chunk, page=i + 1, pages=pages, base=base,
                         count=len(items), **ctx)
 
+    def live_books(self, books: list[Book]) -> list[Book]:
+        """窓（直近 PAST_DAYS 日〜これから FUTURE_DAYS 日）に入る本。"""
+        start = self.today - timedelta(days=PAST_DAYS)
+        end = self.today + timedelta(days=FUTURE_DAYS)
+        return [b for b in books if b.pubdate and start <= b.pubdate <= end]
+
     # ---- 本体 ----
     def build(self) -> int:
         if self.out.exists():
@@ -146,11 +163,9 @@ class Builder:
         books = load_books(self.data_dir)
         today = self.today
 
-        # 窓（直近 PAST_DAYS 日〜これから FUTURE_DAYS 日）に入る本だけを一覧に出す。
+        # 窓に入る本だけを一覧に出す。
         # 窓から外れた本のページは残す（リンク切れを作らないため）が、一覧と sitemap からは消える。
-        start = today - timedelta(days=PAST_DAYS)
-        end = today + timedelta(days=FUTURE_DAYS)
-        live = [b for b in books if b.pubdate and start <= b.pubdate <= end]
+        live = self.live_books(books)
         live_set = {b.isbn for b in live}
         dropped = [b for b in books if b.isbn not in live_set]
 
@@ -211,11 +226,25 @@ class Builder:
         today_books = [b for b in live if b.pubdate == today and b.pubdate_exact]
         today_books.sort(key=lambda b: (not b.cover, not b.description, b.isbn))
 
+        # トップと横の欄。試験・資格の本は別枠にし、表紙のある本を先に、同じ出版社が続かないように並べる
+        exams = [b for b in by_pub_desc if front.is_exam(b)]
+        exam_set = {b.isbn for b in exams}
+
+        def top(lst: list[Book], limit: int, shown: set[str] | None = None) -> list[Book]:
+            return front.arrange([b for b in lst if b.isbn not in exam_set], limit, shown)
+
+        shown: set[str] = set()
+        ranking = front.ranking_ready(wanted)   # 票がたまるまでは、トップと横の欄にランキングを出さない
+        quiz_days = front.plan_quiz(front.load_quiz(self.quiz_path), live, today)
+        quiz = front.quiz_blocks(quiz_days, {b.isbn: b for b in books}, today)
+        for q in quiz:
+            q["share"] = front.share_quiz(q["day"], q["lines"], self.url())
+
         self.env.globals.update(
             genre_index=genre_index, form_index=form_index, group_index=group_index,
             pub_index=pub_index[:40], month_index=[(m, len(by_month[m])) for m in months],
             author_pages={a for a, _, _ in author_index}, publisher_pages=set(by_publisher),
-            sidebar_soon=upcoming[:6], sidebar_new=released[:6], sidebar_wanted=wanted[:5],
+            sidebar_soon=top(upcoming, 6), sidebar_new=top(released, 6), sidebar_wanted=wanted[:5] if ranking else [],
             stats=dict(total=len(live), released=len(released), upcoming=len(upcoming),
                        this_week=len(this_week), next_week=len(next_week),
                        publishers=len(by_publisher), authors=len(by_author), archived=len(dropped),
@@ -240,10 +269,13 @@ class Builder:
                         noindex=b.isbn not in live_set, lastmod=b.fetched_at)
 
         # ---- 一覧 ----
-        self.render("index.html", "index.html", this_week=this_week[:12], next_week=next_week[:12],
-                    upcoming=upcoming[:12], released=released[:12], wanted=wanted[:10],
-                    wanted_soon=wanted_soon[:10], today_books=today_books,
-                    covers=[b for b in by_pub_desc if b.cover][:18])
+        self.render("index.html", "index.html", this_week=top(this_week, 12, shown), next_week=top(next_week, 12, shown),
+                    upcoming=top(upcoming, 12, shown), released=top(released, 12, shown),
+                    wanted=wanted[:10] if ranking else [], wanted_soon=wanted_soon[:10] if ranking else [],
+                    today_books=top(today_books, 8), today_count=len(today_books),
+                    exams=front.arrange(exams, 6), exam_count=len(exams), quiz=quiz,
+                    newyear=front.newyear(self.newyear_conf, live, today),
+                    covers=top([b for b in by_pub_desc if b.cover], 18))
         if self.site.get("ugc_api"):
             self.render("wanted.html", "wanted/index.html", title="みんなが読みたい本ランキング",
                         description="本のページの「読みたい」ボタンで集まった票を集計したランキングです。1 人 1 日 1 票、毎朝の生成時に取り込んでいます。",
@@ -256,6 +288,8 @@ class Builder:
                       description="来週発売される本の一覧です。予約や取り置きの参考にどうぞ。")
         self.paginate("upcoming/", upcoming, title="発売予定の本",
                       description=f"これから{FUTURE_DAYS}日以内に発売予定の本を、発売日が近い順に並べています。")
+        self.paginate("exam/", exams, title="試験・資格の本",
+                      description="教員採用試験・資格試験・入試などの過去問、問題集、受験参考書をまとめています。発売日の新しい順です。")
         for code, name, slug, _ in genre_index:
             self.paginate(f"g/{slug}/", newest(by_genre[code]), title=f"{name}の新刊",
                           description=f"Cコードの内容分類が「{name}」の新刊・発売予定の本の一覧です。",
@@ -362,8 +396,9 @@ class Builder:
 def book_row(b: Book) -> dict:
     """search.json の 1 行。お気に入り（static/fav.js）も同じ形で端末に残す。
     s はサイトに初めて載った日（「前回から増えた本」static/since.js が使う）。
-    次の 3 つは、ある本にだけ付ける（ファイルを太らせないため）:
-    x = 5 人目からの著者 / e = シリーズ名 / m = 1 なら発売日が年月まで（d は仮の 1 日）"""
+    次の 4 つは、ある本にだけ付ける（ファイルを太らせないため）:
+    x = 5 人目からの著者 / e = シリーズ名 / m = 1 なら発売日が年月まで（d は仮の 1 日）
+    / k = 1 なら試験・資格の本（トップの一覧から外す）"""
     row = {"i": b.isbn, "t": b.full_title, "a": b.authors[:4], "p": b.publisher,
             "d": b.pubdate.strftime("%Y-%m-%d") if b.pubdate else "",
             "g": b.genre, "f": b.form, "c": 1 if b.cover else 0, "y": b.price,
@@ -374,4 +409,6 @@ def book_row(b: Book) -> dict:
         row["e"] = b.series
     if b.pubdate and not b.pubdate_exact:
         row["m"] = 1
+    if front.is_exam(b):
+        row["k"] = 1
     return row

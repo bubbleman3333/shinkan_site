@@ -67,9 +67,9 @@
         box.innerHTML = '<p class="since-head">前回（' + prevLabel() + '）から新しく載った本は、まだありません。毎朝 7 時ごろに増えます。</p>';
       } else {
         // 発売済みを先に、足りなければこれから発売で埋める
-        var pick = parts[0].concat(parts[1]).slice(0, BOX_MAX);
+        var pick = C.pick(parts[0].concat(parts[1]), BOX_MAX);
         box.innerHTML = '<h2>前回（' + prevLabel() + '）から新しく載った本 <strong>' + fresh.length + '</strong> 冊</h2>' +
-          cards(pick) +
+          (pick.length ? cards(pick) : '') +
           '<a class="more" href="' + (box.dataset.page || 'since/') + '">前回から増えた本をすべて見る（' + fresh.length + ' 冊）</a>';
       }
       box.hidden = false;

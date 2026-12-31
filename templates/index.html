@@ -8,6 +8,31 @@
 </script>
 {% endblock %}
 {% block content %}
+{# 今日の目次。日付が変わってから朝の生成までの分（明日・あさって）も隠して入れておき、static/day.js が日本時間で切り替える #}
+{% if quiz %}
+<section id="toc-quiz" class="quiz" data-days{% if quiz[0].day != today %} hidden{% endif %}>
+  {% for q in quiz %}
+  <div data-from="{{ q.day.isoformat() }}" data-to="{{ q.day.isoformat() }}"{% if q.day != today %} hidden{% endif %}>
+    <p class="quiz-kicker">今日の目次（{{ q.day.month }}月{{ q.day.day }}日）</p>
+    <h2>この目次、どんな本？</h2>
+    <ul class="quiz-lines">{% for s in q.lines %}<li>{{ s }}</li>{% endfor %}</ul>
+    <details>
+      <summary>答えを見る</summary>
+      <div class="quiz-answer">
+        <a class="quiz-cover" href="{{ url(q.book.path) }}"><img src="{{ q.book.cover }}" alt="{{ q.book.full_title }}の書影" loading="lazy" width="96"></a>
+        <div><a class="card-title" href="{{ url(q.book.path) }}">{{ q.book.full_title }}</a>
+          {% if q.book.contributors %}<p class="card-catch">{{ q.book.author_label }}</p>{% endif %}
+          <p class="card-catch">{{ q.book.publisher }}</p>
+          <a class="more" href="{{ url(q.book.path) }}">この本のページを見る</a></div>
+      </div>
+    </details>
+    <p class="quiz-foot"><a class="share-x" href="{{ q.share }}" rel="noopener" target="_blank">X で紹介する</a>
+      {% if q.yesterday %}<span class="small">昨日の答え：<a href="{{ url(q.yesterday.path) }}">{{ q.yesterday.full_title }}</a></span>{% endif %}</p>
+    <p class="source">目次の一部です。出典: openBD / 各出版社。毎日 0 時に変わります。</p>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
 <section class="hero">
   <h1>{{ site.name }}</h1>
   <p class="lead">{{ site.description }}</p>
@@ -24,6 +49,18 @@
   {% endif %}
   <p class="hero-actions"><a class="button" href="{{ url('search/') }}">ジャンル・発売日から探す</a> <a class="button ghost" href="{{ url('radar/') }}">マイ新刊レーダーを設定</a> <a class="button ghost" href="{{ url('feed.xml') }}">RSS で新刊を受け取る</a></p>
 </section>
+{# 年末年始の特集（config/newyear.json）。期間が終わると消える #}
+{% if newyear %}
+<section class="newyear" data-days data-to="{{ newyear.until.isoformat() }}">
+  <p class="newyear-hello" data-to="{{ newyear.eve.isoformat() }}"{% if today > newyear.eve %} hidden{% endif %}>{{ newyear.before }}</p>
+  <p class="newyear-hello" data-from="{{ newyear.first.isoformat() }}"{% if today < newyear.first %} hidden{% endif %}>{{ newyear.after }}</p>
+  {% for name, rows in newyear.groups %}
+  <h2>{{ name }}</h2>
+  <ul class="cards">{% for b in rows %}{{ card(b, comment=newyear.comments.get(b.isbn)) }}{% endfor %}</ul>
+  {% endfor %}
+  <a class="more" href="{{ url('monthly/' ~ newyear.first.strftime('%Y-%m') ~ '/') }}">{{ newyear.first.month }}月の本をすべて見る</a>
+</section>
+{% endif %}
 {# 登録した著者・出版社・キーワードに一致する本。登録は端末にしか無いので static/radar.js が描く（未登録の人には出ない） #}
 <section id="radar-box" class="radar" hidden data-data="{{ url('search.json') }}" data-base="{{ url('b/') }}" data-page="{{ url('radar/') }}"></section>
 {# 日付が変わってから朝の生成までの間は、static/today.js が今日の分に描き直す #}
@@ -31,9 +68,9 @@
 <section id="today-box" data-date="{{ today.isoformat() }}" data-max="8" data-data="{{ url('search.json') }}" data-base="{{ url('b/') }}" data-all="{{ url('search/') }}?s=today">
   <h2>今日発売の本（<span class="today-date">{{ today.month }}月{{ today.day }}日</span>）</h2>
   <div class="today-body">
-  {% if today_books %}
-    <ul class="cards">{% for b in today_books[:8] %}{{ card(b) }}{% endfor %}</ul>
-    {% if today_books|length > 8 %}<a class="more" href="{{ url('search/') }}?s=today">今日発売の本をすべて見る（{{ today_books|length }} 冊）</a>{% endif %}
+  {% if today_count %}
+    {% if today_books %}<ul class="cards">{% for b in today_books %}{{ card(b) }}{% endfor %}</ul>{% endif %}
+    {% if today_count > today_books|length %}<a class="more" href="{{ url('search/') }}?s=today">今日発売の本をすべて見る（{{ today_count }} 冊）</a>{% endif %}
   {% else %}{{ no_today() }}{% endif %}
   </div>
   <template>{{ no_today() }}</template>
@@ -61,6 +98,14 @@
   <ul class="cards">{% for b in released %}{{ card(b) }}{% endfor %}</ul>
   <a class="more" href="{{ url('new/') }}">新刊一覧へ（{{ stats.released }} 冊）</a>
 </section>
+{% if exams %}
+<section>
+  <h2>試験・資格の本</h2>
+  <p class="lead">過去問・問題集・受験参考書は、ここにまとめています。</p>
+  <ul class="cards">{% for b in exams %}{{ card(b) }}{% endfor %}</ul>
+  <a class="more" href="{{ url('exam/') }}">試験・資格の本をすべて見る（{{ exam_count }} 冊）</a>
+</section>
+{% endif %}
 {% if site.ugc_api and wanted_soon %}
 <section>
   <h2>発売前の注目ランキング</h2>
@@ -108,4 +153,4 @@
   </ol>
 </section>
 {% endblock %}
-{% block scripts %}<script src="{{ url('static/today.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url('static/day.js') }}" defer></script><script src="{{ url('static/today.js') }}" defer></script>{% endblock %}

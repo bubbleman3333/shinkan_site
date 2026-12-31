@@ -52,7 +52,8 @@ def build_site(tmp_path: Path, wanted: list | None = None) -> Path:
     (articles / "9784873119038.md").write_text("# 訳者のメモ\n\n**第 2 版**です。\n\n- ひとつ\n- ふたつ\n", encoding="utf-8")
     out = tmp_path / "dist"
     n = Builder(out, "https://example.com/shinkan", today=TODAY, data_dir=data,
-                article_dir=articles, root=ROOT, wanted=wanted or []).build()
+                article_dir=articles, root=ROOT, wanted=wanted or [],
+                quiz_path=tmp_path / "quiz.json", newyear_conf={}).build()
     assert n == len(BOOKS)
     return out
 
@@ -186,9 +187,9 @@ def test_読みたいランキングのページ(tmp_path: Path):
     # 票の多い順に並ぶ（構造化データの中は \u エスケープされるので本文だけを見る）
     body = page[page.index('<ul class="cards">'):]
     assert body.index("こころ") < body.index("Real World HTTP")
-    # トップにも出る
+    # 3 票以上の本が 5 冊そろうまで、トップと横の欄には出さない（test_front.py）
     top = read(out, "index.html")
-    assert "みんなが読みたい本ランキング" in top and "12 人が読みたい" in top
+    assert "みんなが読みたい本" not in top and "12 人が読みたい" not in top
     assert "/wanted/" in read(out, "sitemap.xml")
 
 
@@ -371,7 +372,7 @@ def test_発売前の注目ランキング(tmp_path: Path):
     page = read(out, "wanted/index.html")
     soon = page[page.index("発売前の注目ランキング</h2>"):page.index("すべての本のランキング")]
     assert "こころ" in soon and "Real World HTTP" not in soon
-    assert "発売前の注目ランキング" in read(out, "index.html")
+    assert "発売前の注目ランキング" not in read(out, "index.html")   # 票がそろうまでトップには出さない
     # 票が発売済みの本にしか無いとき
     out = build_site(tmp_path, wanted=[("9784873119038", 9)])
     assert "発売前の本には、まだ票が入っていません" in read(out, "wanted/index.html")

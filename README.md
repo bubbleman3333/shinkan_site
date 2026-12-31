@@ -28,7 +28,8 @@ data/articles/<ISBN13>.md（任意のメモ）───────────�
   （`Book.pubdate_exact` が False。`pubdate` は仮の 1 日）には出さない。「今日発売」にも入れない。
 - `shinkan/articles.py` 任意のメモの読み込みと、簡単な Markdown → HTML。
 - `shinkan/build.py` Jinja2 で `dist/` を書き出す。
-- `.github/workflows/daily.yml` 毎朝 6 時（JST）に fetch → データをコミット → build → Pages に配信。
+- `shinkan/front.py` トップの見せ方（並べ方・試験の本の見分け・今日の目次・年末年始の特集・X の投稿画面）。
+- `.github/workflows/daily.yml` 毎朝 6 時（JST）に fetch → 今日の目次を決める → データをコミット → build → Pages に配信。
 
 ### メモリについて
 
@@ -42,6 +43,7 @@ coverage は gzip のファイルに流し込んで行単位で読み、詳細�
 | `/` | トップ。今週の新刊・来週発売・発売予定・最近出た本・ジャンル入口。「今日発売の本」は生成時に書き、日付が変わってから朝の生成までは `static/today.js` が日本時間の今日の分に描き直す |
 | `/b/<ISBN13>/` | 本 1 冊のページ（書影・著者・出版社・発売日・内容紹介・目次・Cコード・購入リンク・同ジャンルの新刊）。これから発売の本には `/b/<ISBN13>/<ISBN13>.ics` も置く |
 | `/this-week/` `/next-week/` `/upcoming/` `/new/` | 今週の新刊・来週発売・発売予定・新刊一覧（48 冊ずつページ送り） |
+| `/exam/` | 試験・資格の本（過去問・問題集・受験参考書）。トップの一覧からは外し、ここにまとめる。ほかの一覧と検索にはこれまでどおり出る |
 | `/g/<slug>/` `/g/` | ジャンル別（Cコードの 3〜4 桁目＝内容分類） |
 | `/form/<slug>/` `/form/` | 形態別（Cコードの 2 桁目＝文庫・新書・コミック・絵本など） |
 | `/p/<slug>/` `/p/` | 出版社別 |
@@ -78,6 +80,18 @@ Start-Process .\.venv\Scripts\python.exe -ArgumentList "-u","-m","shinkan","fetc
 ```
 
 やり直したいときは `data/coverage.txt.gz` と `data/state.json` を消す（`data/books/` は残してよい）。
+
+## トップの見せ方（`shinkan/front.py`）
+
+- **並べ方**: 発売日順のまま、表紙のある本を先に出し、同じ出版社は続けて 2 冊まで。上の欄に出した本は
+  後回しにする。`static/fav.js` の `pick` が同じ決まりをブラウザ側（今日発売・前回から増えた本）で使う。
+- **試験・資格の本**: 書名の語と出版社で判定する（`is_exam`）。`python -m shinkan exams` で判定した本の一覧が出る。
+- **ランキング**: 3 票以上の本が 5 冊そろうと、トップと横の欄に自動で出る（`RANK_MIN_VOTES` `RANK_MIN_BOOKS`）。
+  `/wanted/` のページと投票はいつでも使える。
+- **今日の目次**: `python -m shinkan quiz` があさっての分まで選び、`data/quiz.json` に残す（毎朝 Actions が実行）。
+  一度決めた日は変えない。30 日は同じ本を出さない。日付が変わったら `static/day.js` が次の日の分に切り替える。
+- **年末年始の特集**: `config/newyear.json`。`books` の `comment` に書いた文が「運営者のひと言」として出る
+  （空なら何も出ない）。`until` を過ぎると自動で消える。発売日が年月までしか決まっていない本は出さない。
 
 ## 期間や件数を変える
 
@@ -118,7 +132,7 @@ URL を入れると、ユーザー参加の機能が出る。**空にすると�
 | --- | --- | --- |
 | 本のページ | 「読みたい」ボタン（1 人 1 日 1 票）。押すと件数を表示 | `POST /v1/votes`（`kind=want`） |
 | 本のページ | 一言レビュー（おすすめ度 1〜5・任意の名前）と通報ボタン | `GET`/`POST /v1/posts`（`kind=review`）、`POST /v1/reports` |
-| トップ・`/wanted/` | みんなが読みたい本ランキング | `GET /v1/top?site=shinkan&kind=want`（**ビルド時**に取る） |
+| `/wanted/`（条件がそろえばトップと横の欄も） | みんなが読みたい本ランキング | `GET /v1/top?site=shinkan&kind=want`（**ビルド時**に取る） |
 
 - 本のページ側は `static/ugc.js` が全部やる。**API に届かなければ何も描かない**ので、
   API を止めても静的サイトとしては壊れない。

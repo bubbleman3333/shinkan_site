@@ -88,7 +88,21 @@
   function rows(url) {
     return loading[url] || (loading[url] = fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.json(); }));
   }
-  window.ShinkanCard = { card: card, daysUntil: daysUntil, esc: esc, norm: norm, rows: rows, today: TODAY };
+  // トップに出す本を選ぶ（shinkan/front.py の arrange と同じ決まり）。試験・資格の本を外し、
+  // 表紙のある本を先に、同じ出版社は 2 冊までしか続けない。もとの順は保つ
+  function pick(rows, max) {
+    var ok = rows.filter(function (r) { return !r.k; });
+    var rest = ok.filter(function (r) { return r.c; }).concat(ok.filter(function (r) { return !r.c; }));
+    var out = [];
+    while (rest.length && out.length < max) {
+      var n = out.length, stop = n > 1 && out[n - 1].p === out[n - 2].p ? out[n - 1].p : null, i = 0;
+      while (i < rest.length && rest[i].p === stop) i++;
+      if (i === rest.length) break;
+      out.push(rest.splice(i, 1)[0]);
+    }
+    return out;
+  }
+  window.ShinkanCard = { card: card, pick: pick, daysUntil: daysUntil, esc: esc, norm: norm, rows: rows, today: TODAY };
 
   // ---- お気に入りの一覧 ----
   var box = document.getElementById('favorites');

@@ -2,6 +2,8 @@
   python -m shinkan fetch [--batch 10000] [--limit-batches N]   openBD から取り込む
   python -m shinkan build [--out dist] [--site-url URL]         サイトを生成
   python -m shinkan all                                          fetch → build
+  python -m shinkan quiz                                         「今日の目次」の本を決めて data/quiz.json に残す
+  python -m shinkan exams                                        「試験・資格の本」と判定した本を出す
   python -m shinkan stats                                        手元のデータの様子を見る
   python -m shinkan pending [--limit N]                          記事がまだ無い本を出す
 """
@@ -12,6 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 from .articles import pending
+from . import front
 from .build import ROOT, Builder, load_books, load_config
 from .model import today_jst
 from .openbd import DATA, sync
@@ -30,6 +33,8 @@ def main(argv: list[str] | None = None) -> None:
     a = sub.add_parser("all")
     a.add_argument("--out", default="dist")
     a.add_argument("--site-url", default=None)
+    sub.add_parser("quiz")
+    sub.add_parser("exams")
     sub.add_parser("stats")
     q = sub.add_parser("pending")
     q.add_argument("--limit", type=int, default=50)
@@ -42,6 +47,17 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd in ("build", "all"):
         n = Builder(Path(args.out), args.site_url or site["site_url"]).build()
         print(f"{n} 冊から {args.out}/ を生成した")
+    if args.cmd in ("quiz", "exams"):
+        # 通信はしない（ランキングは使わないので空を渡す）
+        b = Builder(Path("dist"), site["site_url"], wanted=[])
+        live = b.live_books(load_books(b.data_dir))
+        if args.cmd == "quiz":
+            days = front.plan_quiz(front.load_quiz(b.quiz_path), live, b.today)
+            front.save_quiz(b.quiz_path, days)
+            print("「今日の目次」: " + "、".join(f"{d} {v['isbn']}" for d, v in sorted(days.items()) if d >= b.today.isoformat()))
+        else:
+            for x in sorted((x for x in live if front.is_exam(x)), key=lambda x: (x.publisher, x.full_title)):
+                print(f"{x.isbn}\t{x.publisher}\t{x.full_title}")
     if args.cmd == "stats":
         books = load_books(ROOT / "data" / "books")
         today = today_jst()

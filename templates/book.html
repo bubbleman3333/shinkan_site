@@ -5,6 +5,8 @@
 {% block description %}{{ b.full_title }}{% if b.contributors %}（{{ b.author_label }}）{% endif %}は{{ b.publisher }}から{{ b.pubdate|date }}に発売{% if st == 'upcoming' %}予定{% endif %}の本です。{{ b.summary_text(90) }}{% endblock %}
 {% block ogtype %}book{% endblock %}
 {% block ogimage %}{{ b.cover if b.cover else url('static/og.png') }}{% endblock %}
+{# 表紙は縦長なので、横長の大きな枠だと書名の部分が切れる。表紙があるときは小さい枠にする #}
+{% block twittercard %}{{ 'summary' if b.cover else 'summary_large_image' }}{% endblock %}
 {% block head %}
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Book","name":{{ b.full_title|tojson }},"url":{{ canonical|tojson }},
@@ -42,7 +44,8 @@
     {% endif %}
     <p class="lead">{{ b.summary_text(160) }}</p>
     <p class="fav-line"><button type="button" class="fav-btn" data-fav="{{ fav_row|tojson|forceescape }}" aria-pressed="false" hidden>☆ お気に入りに入れる</button>
-      <a class="small" href="{{ url('favorites/') }}">お気に入りの一覧</a></p>
+      <a class="small" href="{{ url('favorites/') }}">お気に入りの一覧</a>
+      <a class="share-x" href="{{ b|share }}" rel="noopener" target="_blank">X で紹介する</a></p>
     {% if calendar %}
     <details class="cal">
       <summary>発売日にカレンダーへ追加</summary>

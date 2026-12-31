@@ -1,4 +1,4 @@
-{% macro card(b, rank=None, note=None) -%}
+{% macro card(b, rank=None, note=None, comment=None) -%}
 {% set st, label = b.status(today) %}
 <li class="card"{% if b.first_seen %} data-s="{{ b.first_seen.isoformat() }}"{% endif %}>
   <div class="thumb">
@@ -16,6 +16,7 @@
       {% if b.price %}<span>{{ b.price|yen }}</span>{% endif %}
     </div>
     {% if b.contributors %}<p class="card-catch">{{ b.author_label }}</p>{% endif %}
+    {% if comment %}<p class="card-comment"><strong>運営者のひと言</strong>{{ comment }}</p>{% endif %}
   </div>
 </li>
 {%- endmacro %}

@@ -207,3 +207,25 @@ ol.compact.ranked { padding-left:1.4em; }
 .cal summary::-webkit-details-marker { display:none; }
 .cal summary:hover, .cal[open] summary { background:var(--bg); }
 .cal-links { display:flex; flex-wrap:wrap; gap:6px 16px; padding:8px 4px 0; font-size:.9rem; }
+/* 今日の目次・年末年始の特集・X で紹介（トップ） */
+.quiz { margin:0 0 24px; padding:18px 20px; background:#fffdf5; border:2px solid #e3c878; border-radius:12px; }
+.quiz h2 { margin:2px 0 12px; padding:0; border:none; font-size:1.4rem; }
+.quiz-kicker { margin:0; font-size:.85rem; font-weight:700; color:var(--accent); }
+.quiz-lines { list-style:none; margin:0 0 14px; padding:0; }
+.quiz-lines li { padding:8px 2px; border-bottom:1px dashed #e3c878; overflow-wrap:anywhere; line-height:1.55; }
+.quiz summary { cursor:pointer; display:inline-block; list-style:none; font-weight:700; padding:10px 22px; border-radius:8px; background:var(--accent); color:#fff; }
+.quiz summary::-webkit-details-marker { display:none; }
+.quiz details[open] summary { background:var(--muted); }
+.quiz-answer { display:flex; gap:16px; margin-top:14px; }
+.quiz-answer > div { min-width:0; }
+.quiz-cover { flex:0 0 96px; }
+.quiz-cover img { width:96px; border-radius:3px; box-shadow:0 1px 5px rgba(0,0,0,.2); display:block; }
+.quiz-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin:14px 0 0; }
+.quiz .source { margin:8px 0 0; }
+.newyear { margin:24px 0; padding:18px 20px; background:#fdf6f4; border:1px solid #ecc9bf; border-radius:12px; }
+.newyear h2 { border-left-color:#b3392b; margin:18px 0 12px; }
+.newyear-hello { margin:0; font-weight:600; }
+.card-comment { margin:8px 0 0; padding:8px 10px; background:var(--bg); border-radius:6px; font-size:.88rem; overflow-wrap:anywhere; white-space:pre-line; }
+.card-comment strong { display:block; font-size:.75rem; color:var(--accent); }
+.share-x { display:inline-block; font-weight:600; text-decoration:none; padding:7px 14px; border-radius:999px; background:#111; color:#fff; }
+.share-x:hover { background:#333; color:#fff; }

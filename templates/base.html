@@ -17,7 +17,7 @@
 <meta property="og:url" content="{{ canonical }}">
 <meta property="og:image" content="{% block ogimage %}{{ url('static/og.png') }}{% endblock %}">
 <meta property="og:locale" content="ja_JP">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="{% block twittercard %}summary_large_image{% endblock %}">
 {{ ads.head|safe }}
 {% block head %}{% endblock %}
 <script>/* 旧 URL（github.io）に来た人を新しい名前へ移す（site_stats/proxy） */if(/\.github\.io$/.test(location.hostname))location.replace("{{ url() }}".replace(/\/$/,"")+location.pathname.replace(/^\/[^\/]+/,"")+location.search+location.hash)</script>

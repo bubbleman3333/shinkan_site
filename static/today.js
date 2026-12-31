@@ -10,11 +10,11 @@
   box.querySelector('.today-date').textContent = Number(C.today.slice(5, 7)) + '月' + Number(C.today.slice(8)) + '日';
   body.innerHTML = '<p class="lead">読み込み中…</p>';
   C.rows(box.dataset.data).then(function (rows) {
-    var list = rows.filter(function (r) { return r.d === C.today && !r.m; })
-      .sort(function (a, b) { return b.c - a.c; });
+    var list = rows.filter(function (r) { return r.d === C.today && !r.m; });
+    var top = C.pick(list, MAX);
     body.innerHTML = list.length
-      ? '<ul class="cards">' + list.slice(0, MAX).map(function (r) { return C.card(r, box.dataset.base); }).join('') + '</ul>' +
-        (list.length > MAX ? '<a class="more" href="' + C.esc(box.dataset.all) + '">今日発売の本をすべて見る（' + list.length + ' 冊）</a>' : '')
+      ? (top.length ? '<ul class="cards">' + top.map(function (r) { return C.card(r, box.dataset.base); }).join('') + '</ul>' : '') +
+        (list.length > top.length ? '<a class="more" href="' + C.esc(box.dataset.all) + '">今日発売の本をすべて見る（' + list.length + ' 冊）</a>' : '')
       : empty;
   }).catch(function () { box.hidden = true; });
 })();
